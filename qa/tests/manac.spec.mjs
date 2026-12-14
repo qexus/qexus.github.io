@@ -10,8 +10,11 @@ test.describe('Manac careers — iPhone layout, filters and localized pages', ()
       const errors = runtimeErrors(page);
       await openPage(page, publicSites.manac + prefix);
       await expect(page.locator('main h1').first()).toBeVisible();
-      await expect(page.locator('article.job')).toHaveCount(11);
-      await expect(page.locator('article.job:not([hidden])')).toHaveCount(11);
+      const cards = page.locator('article.job');
+      const visibleCards = page.locator('article.job:not([hidden])');
+      await expect(cards.first()).toBeVisible();
+      const total = await cards.count();
+      await expect(visibleCards).toHaveCount(total);
       // Privacy and visual-integrity guardrail: crossorigin images must
       // actually load; otherwise third-party cookie mitigation is not safe.
       const hero = page.locator('.hero-image img');
@@ -38,17 +41,26 @@ test.describe('Manac careers — iPhone layout, filters and localized pages', ()
     test('client-side category and vacancy search work in ' + lang, async ({ page }) => {
       const errors = runtimeErrors(page);
       await openPage(page, publicSites.manac + prefix);
+      const cards = page.locator('article.job');
+      const visibleCards = page.locator('article.job:not([hidden])');
+      await expect(cards.first()).toBeVisible();
+      const total = await cards.count();
+      await expect(visibleCards).toHaveCount(total);
+      const officeCards = cards.and(page.locator('[data-category="office"]'));
+      const officeCount = await officeCards.count();
+      const visibleOfficeCards = officeCards.and(visibleCards);
       await page.locator('button[data-filter="office"]').click();
       await expect(page.locator('button[data-filter="office"]')).toHaveAttribute('aria-pressed', 'true');
-      await expect.poll(async () => page.locator('article.job:not([hidden])').count()).toBeGreaterThan(0);
-      const officeCount = await page.locator('article.job:not([hidden])').count();
-      expect(officeCount).toBeLessThan(11);
+      await expect(visibleCards).toHaveCount(officeCount);
+      await expect(visibleOfficeCards).toHaveCount(officeCount);
+      await page.locator('button[data-filter="all"]').click();
+      await expect(visibleCards).toHaveCount(total);
       await page.locator('#jobSearch').fill('zzzz-no-vacancy-match-qa');
-      await expect(page.locator('article.job:not([hidden])')).toHaveCount(0);
+      await expect(visibleCards).toHaveCount(0);
       await expect(page.locator('#noJobs')).toBeVisible();
       await page.locator('#jobSearch').fill('');
-      await page.locator('button[data-filter="all"]').click();
-      await expect(page.locator('article.job:not([hidden])')).toHaveCount(11);
+      await expect(visibleCards).toHaveCount(total);
+      await expect(page.locator('#noJobs')).toBeHidden();
       errors.assertNone();
     });
   }
